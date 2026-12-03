@@ -8,6 +8,8 @@ You should understand:
 - Prompt engineering, context engineering, and context assembly from Chapter 4.
 - Embeddings, vector databases, chunking, hybrid retrieval, and retrieval evaluation from Chapter 5.
 
+If Chapter 5 is still in progress, focus on these foundational concepts first; you can study this chapter's architecture patterns without waiting for every Chapter 5 implementation example.
+
 This chapter connects those concepts into a complete architecture. Chapter 5 explained how to represent and retrieve information. This chapter explains how to use retrieved evidence to generate useful, grounded, and verifiable responses in a production system.
 
 > **RAG is not simply vector search followed by an LLM call. It is an architectural pattern for connecting model generation to external, changing, and potentially large bodies of information while preserving relevance, authorization, and provenance.**
@@ -26,7 +28,7 @@ By the end of this chapter, you should be able to:
 - Design context assembly and evidence selection strategies.
 - Build grounded generation workflows with citations and provenance.
 - Handle conflicting, outdated, incomplete, or unauthorized information.
-- Understand advanced RAG architectures such as corrective, adaptive, graph-based, and agentic RAG.
+- Compare and compose RAG architecture patterns, including Hybrid, Modular, Graph, Agentic, Corrective, Self-Reflective, Adaptive, Hierarchical, Multimodal, Temporal, and Federated RAG.
 - Design scalable, secure, multi-tenant RAG systems.
 - Evaluate retrieval quality and generated-answer quality independently.
 - Design RAG observability, cost controls, caching, and failure handling.
