@@ -573,6 +573,24 @@ A simplified incremental workflow:
 
 The workflow should be idempotent. Duplicate events must not create duplicate active documents or chunks.
 
+### Atomic activation of a new document version
+
+Updating an existing document must not expose a partially indexed version or create a gap between the old and new versions.
+
+A safer versioned workflow is:
+
+1. Keep the currently active version readable while processing the new source version.
+2. Create a new version identifier and write its extracted content, chunks, metadata, and embeddings into a staging namespace or version-scoped index.
+3. Validate that all expected chunks were written, required metadata is present, and indexing completed without unresolved errors.
+4. Run integrity checks and, where appropriate, retrieval smoke tests against the staged version.
+5. Atomically switch the document's active-version pointer (or publish an equivalent transactional manifest).
+6. Make new retrievals use the new version. In-flight requests may finish against the version they resolved at request start, subject to authorization revalidation.
+7. Retire the old version asynchronously after the activation policy and any required rollback window permit it.
+
+Do not overwrite the active version in place and then mark it complete. For example, if a document previously had ten indexed chunks and only seven chunks from the replacement version are written, retiring the old chunks at that point silently loses content.
+
+If the index cannot provide an atomic pointer switch, use a versioned manifest or alias controlled by the application. The active-version record must be the authoritative publication boundary. Failed staging attempts should leave the old version active and be safe to retry.
+
 ## 6.6.5 Document deletion
 
 Deletion is a correctness and security requirement.
@@ -589,6 +607,17 @@ A deletion workflow may need to remove:
 A tombstone or deletion event can be propagated through the ingestion pipeline. The system should record completion and retry failures.
 
 Do not assume deleting an original file automatically removes all derived representations.
+
+Deletion should distinguish **logical revocation** from **physical erasure**:
+
+1. Record a durable tombstone for the source/document version.
+2. Make the document ineligible for new retrieval immediately. Enforce the tombstone in the trusted retrieval service, including lexical and vector candidate paths; do not rely only on eventual index deletion.
+3. Invalidate or bypass retrieval, response, and semantic caches that may contain the document or answers derived from it.
+4. Enqueue idempotent cleanup for vector and lexical indexes, extracted text, OCR output, chunk stores, object-store copies, and downstream replicas.
+5. Retry failed cleanup operations and retain per-store completion status.
+6. Verify that the document is no longer retrievable before marking deletion complete. Apply the applicable retention and legal-hold rules to backups and audit records.
+
+The tombstone is the immediate access-control boundary; physical cleanup can be asynchronous. If a store is unavailable, the system must continue to exclude the deleted content rather than re-expose it while waiting for cleanup. Define and monitor a deletion-completion objective, and make the workflow safe to replay.
 
 ## 6.6.6 Ingestion state machine
 
@@ -628,7 +657,27 @@ ACTIVE
 
 The actual state model may be simpler, but explicit processing state makes recovery, support, and observability easier.
 
----
+A production implementation may need version-scoped states such as STAGING, VALIDATED, ACTIVE, RETIRING, and DELETED in addition to processing states. Keep the source's current active version separate from the status of an in-progress replacement.
+
+## 6.6.7 Embedding and index migrations
+
+Embedding-model changes can alter vector dimensions, similarity distributions, and retrieval behavior. Treat a model migration as a controlled data migration, not as a configuration-only deployment.
+
+A low-risk migration workflow is:
+
+1. Register the new embedding model, version, dimensions, preprocessing rules, and distance metric as a new index generation.
+2. Keep the current model and index serving production traffic.
+3. Build a parallel index and backfill the source corpus using the new model. Preserve stable source, document-version, chunk, and ACL metadata.
+4. Track backfill progress and failures; make retries idempotent.
+5. Evaluate the new index against a versioned retrieval dataset. Compare recall, precision, ranking quality, latency, storage, and downstream answer quality.
+6. Run shadow queries or controlled traffic against the new index without changing user-visible responses.
+7. Cut over through a versioned alias or application-controlled index pointer. Keep the previous index available for a defined rollback period.
+8. Monitor quality and operational metrics after cutover. Roll back the pointer if regression thresholds are crossed.
+9. Retire the old index only after the rollback window and required retention period have elapsed.
+
+Do not mix embeddings from incompatible models in the same similarity space unless the retrieval design explicitly supports that arrangement. During migration, ensure each query is embedded with the model corresponding to the index being searched. Coordinate cache keys, reranker configuration, evaluation baselines, and index metadata with the migration.
+
+--- 
 
 # 6.7 Query Understanding and Transformation
 
@@ -1649,6 +1698,19 @@ Authorization should be applied before or during candidate retrieval, not only a
 
 The system should also revalidate access when permissions can change during long-running workflows.
 
+Define the authorization consistency model explicitly. A request can retrieve evidence while a user is authorized and then continue through reranking, generation, tool calls, or streaming after that user's access has been revoked.
+
+A practical control pattern is:
+
+- Resolve the user's effective entitlements and policy version at request start.
+- Bind retrieved evidence to the authorization decision and policy version that allowed it.
+- Before releasing the answer (and before any sensitive tool action), revalidate that the user is still authorized for the evidence and operation.
+- For long-running or streaming responses, define whether authorization is rechecked per chunk, at bounded intervals, or only before response commitment. Stop delivery when the policy requires immediate revocation.
+- Cancel or discard work when revalidation fails; do not ask the LLM to decide whether access should be granted.
+- Record the policy version and revalidation outcome in the audit trail.
+
+There is no universal revocation consistency choice. High-sensitivity systems may require a strongly consistent check immediately before disclosure; lower-risk systems may accept a documented bounded-staleness window. State that boundary as an explicit security requirement. Revalidation cannot retract information already delivered, so minimize the amount of sensitive evidence sent to downstream components and avoid logging it unnecessarily.
+
 ## 6.13.3 Tenant isolation
 
 A multi-tenant RAG service must prevent one tenant's information from appearing in another tenant's response.
@@ -2464,6 +2526,61 @@ Code, contracts, tables, policies, and incident records have different retrieval
 # 6.21 Production Reference Architecture
 
 The following reference architecture combines the major concerns discussed in this chapter.
+
+## 6.21.1 End-to-end lifecycle and request sequence
+
+The sequence below makes the boundary between asynchronous knowledge publication and synchronous query handling explicit. The active-version manifest is the publication boundary; authorization remains an application responsibility throughout the request.
+
+```text
+INGESTION / PUBLICATION                         QUERY / RESPONSE
+
+Source System                                  Client
+     |                                            |
+     | change event                               | question
+     v                                            v
+Change Detector                              API Gateway
+     |                                            |
+     v                                            v
+Ingestion Queue                              Authenticate
+     |                                            |
+     v                                            v
+Extract / Normalize                         Resolve Entitlements
+     |                                            |
+     v                                            v
+Chunk + Metadata + Embed                    Apply ACL / Tenant Filters
+     |                                            |
+     v                                            v
+Write Staged Index                          Hybrid Retrieval
+     |                                            |
+     v                                            v
+Validate Completeness                       Rerank + Select Evidence
+     |                                            |
+     v                                            v
+Publish Active-Version Manifest             Assemble Context
+     |                                            |
+     v                                            v
+Retire Old Version (async)                   Generate Grounded Answer
+                                                  |
+                                                  v
+                                             Revalidate Access
+                                                  |
+                                                  v
+                                             Validate / Cite
+                                                  |
+                                                  v
+                                             Return Response
+
+Deletion path:
+Delete Event -> Durable Tombstone -> Immediate Retrieval/Cache Exclusion
+             -> Asynchronous Index and Artifact Cleanup -> Verify Completion
+```
+
+Important failure boundaries:
+
+- A failed staged ingestion must not replace the active version.
+- A failed cleanup must not make tombstoned content retrievable again.
+- A permission change must be handled according to the documented authorization-revalidation policy before disclosure.
+- A failed model or retrieval dependency should follow the explicit fallback or fail-closed behavior defined for the data sensitivity.
 
 ```text
                          KNOWLEDGE PLANE
