@@ -119,7 +119,7 @@ See [`CASE_STUDIES.md`](CASE_STUDIES.md) for the detailed reference flows, archi
 | [03](chapters/03-llm-internals/) | **Large Language Model Internals** | ✅ Available |
 | [04](chapters/04-prompt-context-engineering/) | **Prompt Engineering & Context Engineering** | ✅ Available |
 | [05](chapters/05-embeddings-vector-databases/) | **Embeddings & Vector Databases** | 🚧 In Progress |
-| 06 | Retrieval-Augmented Generation (RAG) | Planned |
+| [06](chapters/06-retrieval-augmented-generation/) | **Retrieval-Augmented Generation (RAG)** | ✅ Available |
 | 07 | AI Agents & Agentic Architectures | Planned |
 | 08 | Model Context Protocol (MCP) | Planned |
 | 09 | AI Memory | Planned |
@@ -130,6 +130,8 @@ See [`CASE_STUDIES.md`](CASE_STUDIES.md) for the detailed reference flows, archi
 | 14 | Enterprise AI Architecture | Planned |
 | 15 | AI Architecture Patterns & Anti-Patterns | Planned |
 | 16 | **Production AI Case Studies** | Planned |
+
+> **Learning-path note:** Chapter 6 is available while Chapter 5 is still in progress. Before studying RAG, make sure you understand embeddings, chunking, vector indexes, metadata filtering, and basic retrieval evaluation. Chapter 6's prerequisites section identifies the concepts needed; you do not need to wait for every Chapter 5 implementation example.
 
 ## How to Use This Handbook
 
