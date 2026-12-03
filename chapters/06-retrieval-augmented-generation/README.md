@@ -2273,6 +2273,57 @@ The architect's goal is not to select the most sophisticated RAG pattern. It is 
 
 ---
 
+## 6.11.18 Modular RAG — compose replaceable capabilities
+
+Modular RAG organizes the system as explicit, replaceable modules rather than one fixed sequence. A controller or workflow composes modules based on the request and the available capabilities.
+
+Possible modules:
+
+- Query understanding and routing.
+- Dense, lexical, graph, or structured retrieval.
+- Query decomposition and multi-query generation.
+- Reranking and evidence filtering.
+- Context construction and compression.
+- Generation, validation, citation, and abstention.
+
+```text
+                       Request
+                          |
+                          v
+                  Workflow Controller
+                          |
+          +---------------+----------------+
+          |               |                |
+          v               v                v
+      Query Plan      Direct Lookup    Clarification
+          |
+          v
+     Retrieval Modules
+   +------+------+------+
+   |      |      |      |
+ Dense  Lexical Graph  SQL/API
+   |      |      |      |
+   +------+------+------+
+          |
+          v
+    Fusion / Reranking
+          |
+          v
+    Context / Generation
+          |
+          v
+       Validation
+```
+
+**Use it when:**
+- Multiple domains need different retrieval paths.
+- The system integrates documents, databases, APIs, and graphs.
+- Retrieval strategies need to evolve independently.
+- The same capabilities are reused by multiple products or workflows.
+
+**Trade-offs:** Modularity improves change isolation but can lead to over-engineering, excessive orchestration, and difficult end-to-end tracing. Define module contracts, typed inputs/outputs, deadlines, error semantics, and ownership. A modular architecture does not require an autonomous agent; deterministic workflow orchestration is often preferable.
+
+
 # 6.12 RAG for Structured and Unstructured Data
 
 Not every enterprise question should be answered using document chunks.
