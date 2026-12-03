@@ -131,6 +131,8 @@ See [`CASE_STUDIES.md`](CASE_STUDIES.md) for the detailed reference flows, archi
 | 15 | AI Architecture Patterns & Anti-Patterns | Planned |
 | 16 | **Production AI Case Studies** | Planned |
 
+> **Learning-path note:** Chapter 6 is available while Chapter 5 is still in progress. Before studying RAG, make sure you understand embeddings, chunking, vector indexes, metadata filtering, and basic retrieval evaluation. Chapter 6's prerequisites section identifies the concepts needed; you do not need to wait for every Chapter 5 implementation example.
+
 ## How to Use This Handbook
 
 A recommended learning path is:
