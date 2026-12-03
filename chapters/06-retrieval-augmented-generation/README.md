@@ -26,7 +26,7 @@ By the end of this chapter, you should be able to:
 - Design context assembly and evidence selection strategies.
 - Build grounded generation workflows with citations and provenance.
 - Handle conflicting, outdated, incomplete, or unauthorized information.
-- Understand advanced RAG architectures such as corrective, adaptive, graph-based, and agentic RAG.
+- Compare and compose RAG architecture patterns, including hybrid, multi-query, HyDE, parent-child, corrective, adaptive, GraphRAG, agentic, multi-hop, multimodal, temporal, federated, and structured RAG.
 - Design scalable, secure, multi-tenant RAG systems.
 - Evaluate retrieval quality and generated-answer quality independently.
 - Design RAG observability, cost controls, caching, and failure handling.
@@ -3678,18 +3678,22 @@ The following papers and technical resources provide deeper treatment of the con
 7. Yan et al., [Corrective Retrieval Augmented Generation](https://arxiv.org/abs/2401.15884) — retrieval evaluation and corrective retrieval.
 8. Asai et al., [Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection](https://arxiv.org/abs/2310.11511) — adaptive retrieval and reflection.
 9. Microsoft Research, [GraphRAG](https://microsoft.github.io/graphrag/) — graph-based indexing and retrieval resources.
+10. Sarthi et al., [RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval](https://arxiv.org/abs/2401.18059) — hierarchical/tree-based retrieval over long documents.
+11. Trivedi et al., [Interleaving Retrieval with Chain-of-Thought Reasoning for Knowledge-Intensive Multi-Step Questions](https://arxiv.org/abs/2212.10509) — iterative retrieval and multi-hop reasoning.
+12. [Query Rewriting for Retrieval-Augmented Large Language Models](https://arxiv.org/abs/2305.14283) — query rewriting and the rewrite-retrieve-read paradigm.
+13. Edge et al., [From Local to Global: A Graph RAG Approach to Query-Focused Summarization](https://arxiv.org/abs/2404.16130) — graph-based indexing and global question answering.
 
 ## Security and Evaluation
 
-10. [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — LLM application threat categories, including prompt injection and sensitive information disclosure.
-11. [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) — risk management principles relevant to AI system governance.
-12. [RAGAS Documentation](https://docs.ragas.io/) — evaluation concepts and tooling for RAG pipelines. Treat automated metrics as signals and validate them against human-reviewed examples.
+14. [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — LLM application threat categories, including prompt injection and sensitive information disclosure.
+15. [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) — risk management principles relevant to AI system governance.
+16. [RAGAS Documentation](https://docs.ragas.io/) — evaluation concepts and tooling for RAG pipelines. Treat automated metrics as signals and validate them against human-reviewed examples.
 
 ## Implementation Documentation
 
-13. [OpenAI API Documentation](https://platform.openai.com/docs/) — model and API integration concepts.
-14. [Elasticsearch Vector Search](https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html) — an example of combining search-engine capabilities with vector retrieval.
-15. [Qdrant Documentation](https://qdrant.tech/documentation/) — vector search, filtering, and operational concepts.
-16. [pgvector Documentation](https://github.com/pgvector/pgvector) — vector similarity search within PostgreSQL.
+17. [OpenAI API Documentation](https://platform.openai.com/docs/) — model and API integration concepts.
+18. [Elasticsearch Vector Search](https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html) — an example of combining search-engine capabilities with vector retrieval.
+19. [Qdrant Documentation](https://qdrant.tech/documentation/) — vector search, filtering, and operational concepts.
+20. [pgvector Documentation](https://github.com/pgvector/pgvector) — vector similarity search within PostgreSQL.
 
 These implementation references are examples, not endorsements or mandatory technology choices. Select technologies based on workload, operational capability, security requirements, and measured quality.
