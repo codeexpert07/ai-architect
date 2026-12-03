@@ -2817,3 +2817,43 @@ Chapter 7 moves from retrieval-grounded generation to **AI Agents and Agentic Ar
 RAG systems retrieve information and generate responses. Agentic systems add planning, tool selection, execution, state transitions, and feedback loops.
 
 The next chapter will examine how to design agents that interact with APIs, databases, software systems, and operational tools while maintaining explicit permissions, bounded execution, observability, and human oversight.
+
+
+---
+
+# 6.25 Further Reading and References
+
+The following papers and technical resources provide deeper treatment of the concepts introduced in this chapter. Research methods and vendor documentation evolve; review the publication date and implementation-specific guidance before adopting a technique.
+
+## Foundational RAG
+
+1. Lewis et al., [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401) (2020) — foundational RAG paper.
+2. Gao et al., [Retrieval-Augmented Generation for Large Language Models: A Survey](https://arxiv.org/abs/2312.10997) — overview of RAG paradigms, components, and research directions.
+
+## Retrieval and Query Transformation
+
+3. Karpukhin et al., [Dense Passage Retrieval for Open-Domain Question Answering](https://arxiv.org/abs/2004.04906) — dense retrieval foundations.
+4. Khattab and Zaharia, [ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT](https://arxiv.org/abs/2004.12832) — late-interaction retrieval.
+5. Gao et al., [Precise Zero-Shot Dense Retrieval without Relevance Labels](https://arxiv.org/abs/2212.10496) — HyDE and hypothetical document embeddings.
+6. Cormack, Clarke, and Buettcher, [Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods](https://doi.org/10.1145/1571941.1572114) — rank fusion.
+
+## Advanced RAG
+
+7. Yan et al., [Corrective Retrieval Augmented Generation](https://arxiv.org/abs/2401.15884) — retrieval evaluation and corrective retrieval.
+8. Asai et al., [Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection](https://arxiv.org/abs/2310.11511) — adaptive retrieval and reflection.
+9. Microsoft Research, [GraphRAG](https://microsoft.github.io/graphrag/) — graph-based indexing and retrieval resources.
+
+## Security and Evaluation
+
+10. [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — LLM application threat categories, including prompt injection and sensitive information disclosure.
+11. [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) — risk management principles relevant to AI system governance.
+12. [RAGAS Documentation](https://docs.ragas.io/) — evaluation concepts and tooling for RAG pipelines. Treat automated metrics as signals and validate them against human-reviewed examples.
+
+## Implementation Documentation
+
+13. [OpenAI API Documentation](https://platform.openai.com/docs/) — model and API integration concepts.
+14. [Elasticsearch Vector Search](https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html) — an example of combining search-engine capabilities with vector retrieval.
+15. [Qdrant Documentation](https://qdrant.tech/documentation/) — vector search, filtering, and operational concepts.
+16. [pgvector Documentation](https://github.com/pgvector/pgvector) — vector similarity search within PostgreSQL.
+
+These implementation references are examples, not endorsements or mandatory technology choices. Select technologies based on workload, operational capability, security requirements, and measured quality.
