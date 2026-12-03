@@ -1247,21 +1247,27 @@ Do not treat a model-generated confidence field as a calibrated probability unle
 
 ---
 
-# 6.11 Advanced RAG Architectures
+# 6.11 RAG Architecture Patterns
 
-Basic RAG is a useful starting point, but different workloads may require more sophisticated retrieval and reasoning strategies.
+There is no single architecture called "RAG" that fits every workload. Production systems are assembled from patterns that address different retrieval, reasoning, data, and operational requirements.
 
-These patterns should be introduced to solve observed limitations, not simply because they are newer.
+A useful distinction:
 
-## 6.11.1 Naive RAG
+- **Retrieval techniques** change how candidates are found or ranked: dense search, BM25, metadata filtering, reranking, query expansion.
+- **Architecture patterns** change how the system is organized or how work is coordinated: Hybrid RAG, GraphRAG, Agentic RAG, Adaptive RAG, Hierarchical RAG, and Federated RAG.
+- **Evaluation and control patterns** determine whether evidence is adequate and what the system does next: Corrective RAG, Self-RAG-style reflection, abstention, and human review.
 
-A basic architecture:
+Names such as *Hybrid RAG* and *Modular RAG* are used inconsistently across vendors and publications. This chapter uses the definitions below as practical architectural descriptions, not as claims that every implementation follows one canonical specification.
+
+## 6.11.1 Naive RAG — the baseline
+
+Naive RAG is the simplest retrieval-grounded generation pattern.
 
 ```text
 Question
    |
    v
-Embedding
+Embed Query
    |
    v
 Vector Search
@@ -1270,7 +1276,7 @@ Vector Search
 Top-K Chunks
    |
    v
-Prompt
+Prompt + Evidence
    |
    v
 LLM
@@ -1279,280 +1285,705 @@ LLM
 Answer
 ```
 
-Advantages:
+**Indexing:** Extract text, split it into chunks, embed each chunk, and store vectors with source metadata.
 
-- Simple to implement.
-- Easy to understand.
-- Low architectural complexity.
-- Suitable for prototypes and straightforward knowledge search.
+**Query path:** Embed the question, retrieve the nearest chunks, place them in the prompt, and generate an answer.
 
-Limitations:
+**Use it when:**
+- Building a proof of concept.
+- The corpus is relatively homogeneous.
+- Questions are direct and vocabulary aligns with the source material.
+- A simple baseline is needed for later evaluation.
 
-- Query may not match document vocabulary.
-- Retrieval may return redundant chunks.
-- Ranking may be weak.
-- Context may contain outdated evidence.
-- No explicit answerability assessment.
-- Complex questions may require multiple retrieval steps.
+**Limitations:**
+- Semantic similarity can miss exact identifiers, codes, names, and numbers.
+- A single top-k search may return redundant or incomplete evidence.
+- The system has little ability to recover from weak retrieval.
+- Authorization, freshness, conflicting versions, and answerability need additional controls.
 
-## 6.11.2 Advanced RAG
+Naive RAG is a useful baseline, not a production architecture by default.
 
-Advanced RAG adds retrieval and context improvements.
+## 6.11.2 Advanced RAG — improve the retrieval pipeline
 
-Typical capabilities:
+Advanced RAG is a broad label for adding retrieval and context-quality improvements to a basic pipeline.
 
-- Query rewriting.
-- Query expansion.
-- Hybrid search.
-- Metadata filtering.
-- Reranking.
-- Parent-child retrieval.
-- Context compression.
-- Source-aware selection.
-- Retrieval evaluation.
+Typical components include query normalization, query rewriting, hybrid retrieval, metadata filters, candidate fusion, reranking, parent-child retrieval, context compression, and citation validation.
 
 ```text
-Question
-   |
-   v
-Query Understanding
-   |
-   v
-Query Transformation
-   |
-   v
-Hybrid Retrieval
-   |
-   v
-Candidate Fusion
-   |
-   v
-Reranking
-   |
-   v
-Evidence Selection
-   |
-   v
-Context Assembly
-   |
-   v
-LLM
-   |
-   v
-Validated Answer
-```
-
-Advanced RAG is often a sensible production baseline when basic vector search does not meet quality requirements.
-
-## 6.11.3 Corrective RAG (CRAG)
-
-Corrective RAG introduces an assessment step to determine whether retrieved evidence is useful enough.
-
-Conceptually:
-
-```text
-Question
-   |
-   v
-Retrieve Documents
-   |
-   v
-Evaluate Retrieval Quality
-   |
-   +---- Relevant ----> Generate
-   |
-   +---- Weak --------> Correct Retrieval
-                              |
-                              v
-                      Alternative Search
-                              |
-                              v
-                           Generate
-```
-
-Correction may involve:
-
-- Query reformulation.
-- Alternative retrieval sources.
-- Additional search.
-- Removing irrelevant evidence.
-- Asking the user for clarification.
-
-CRAG is useful when initial retrieval quality is uncertain and a poor retrieval result would materially affect the answer.
-
-It adds latency and complexity, so correction should be conditional rather than unconditional.
-
-## 6.11.4 Self-RAG
-
-Self-RAG is a research approach in which a model learns to use reflection signals to decide when retrieval is needed and to assess retrieved evidence and generated content.
-
-At an architectural level, the useful idea is that retrieval and generation can be evaluated iteratively rather than assuming every retrieved passage is useful.
-
-An application may implement a related workflow:
-
-1. Decide whether external evidence is needed.
-2. Retrieve candidate evidence.
-3. Assess relevance.
-4. Generate a grounded response.
-5. Assess support and revise or abstain when needed.
-
-Do not confuse an application-level reflection loop with the specific trained Self-RAG method.
-
-## 6.11.5 Adaptive RAG
-
-Adaptive RAG selects a retrieval strategy based on query complexity and task requirements.
-
-For example:
-
-| Query type | Strategy |
-|---|---|
-| Simple factual lookup | Direct retrieval |
-| Exact identifier | Lexical search |
-| Multi-part question | Multi-query retrieval |
-| Complex relationship question | Graph or multi-hop retrieval |
-| No external knowledge required | Direct model response |
-| Low-confidence retrieval | Corrective retrieval |
-
-This can reduce unnecessary retrieval work for simple requests while allowing more sophisticated processing for difficult ones.
-
-The router itself needs evaluation. Incorrect routing can be as damaging as poor retrieval.
-
-## 6.11.6 GraphRAG
-
-Traditional vector retrieval focuses on semantic similarity between a query and text chunks.
-
-Some questions require relationships across entities, events, and documents.
-
-Example:
-
-> Which customers were affected by incidents involving the payment service after the November deployment?
-
-A graph representation may connect:
-
-```text
-Customer
-   |
-   | affected_by
-   v
-Incident
-   |
-   | involved_service
-   v
-Payment Service
-   |
-   | changed_by
-   v
-Deployment
-```
-
-Graph-based retrieval can help answer questions involving:
-
-- Entity relationships.
-- Multi-hop connections.
-- Organizational hierarchies.
-- Dependencies.
-- Events and their participants.
-- Relationships distributed across documents.
-
-A graph does not automatically make answers correct. Entity resolution, relationship extraction, temporal validity, source provenance, and graph freshness remain important.
-
-GraphRAG can refer to different architectures and implementations. The architect should evaluate the specific graph construction and retrieval strategy rather than treating the name as one universal design.
-
-## 6.11.7 Agentic RAG
-
-Agentic RAG introduces an agent or controller that can decide which retrieval actions to perform.
-
-```text
-                 User Question
+                    Question
                        |
                        v
-                 Agent / Planner
+                Query Understanding
                        |
-           +-----------+-----------+
-           |           |           |
-           v           v           v
-        Search A    Search B    Structured Query
-           |           |           |
-           +-----------+-----------+
+             +---------+----------+
+             |                    |
+             v                    v
+       Dense Retrieval       Lexical Retrieval
+             |                    |
+             +---------+----------+
                        |
                        v
-                 Evidence Review
+                 Candidate Fusion
                        |
-                 +-----+------+
-                 |            |
-                 v            v
-             More Search    Sufficient
-                 |            |
-                 +------------+
-                              |
-                              v
-                          Response
+                       v
+                    Rerank
+                       |
+                       v
+             Evidence Selection
+                       |
+                       v
+              Context Assembly
+                       |
+                       v
+                 Grounded LLM
+                       |
+                       v
+              Validate + Cite
+```
+
+**Use it when:** A baseline has measurable retrieval-quality problems and the team can identify which stage needs improvement.
+
+**Trade-offs:** More components create more latency, cost, configuration, and failure modes. Add components based on evaluation results rather than enabling every available technique.
+
+Advanced RAG describes a collection of enhancements; it is not one fixed algorithm.
+
+## 6.11.3 Hybrid RAG — combine complementary retrieval methods
+
+Hybrid RAG combines two or more retrieval approaches so that the system can retrieve evidence that would be missed by any one method. The most common form combines dense semantic retrieval with sparse lexical retrieval, often BM25. Some implementations also incorporate structured queries, graph traversal, metadata constraints, or external search.
+
+Dense retrieval is useful for semantic similarity and paraphrases. Lexical retrieval is useful for exact terms, identifiers, rare words, product codes, error messages, and clause numbers.
+
+```text
+                         Question
+                            |
+                    Query Preparation
+                            |
+              +-------------+-------------+
+              |             |             |
+              v             v             v
+         Dense Search   BM25 Search   Structured Filter
+              |             |             |
+              +-------------+-------------+
+                            |
+                    Candidate Fusion
+                   (e.g. RRF / weights)
+                            |
+                         Rerank
+                            |
+                   Evidence Selection
+                            |
+                     Grounded Answer
+```
+
+**Typical implementation choices:**
+
+1. Run dense and lexical searches independently.
+2. Normalize or fuse their rankings. Reciprocal Rank Fusion (RRF) is a robust starting point when raw scores are not directly comparable.
+3. Deduplicate candidates using stable chunk identifiers.
+4. Apply authoritative metadata and authorization constraints.
+5. Rerank the merged candidate set using a cross-encoder or another relevance model.
+6. Select evidence under a token budget while preserving source diversity and provenance.
+
+**Example:** A support engineer asks, "Why does error ORA-00942 occur in the billing adapter?" Semantic search may find conceptual database troubleshooting material; lexical search can find the exact error code and adapter name. The fused result can include both.
+
+**Use Hybrid RAG when:**
+- The corpus contains identifiers, codes, names, and natural-language explanations.
+- Users use varied terminology.
+- Recall from a single retrieval method is insufficient.
+- Different source types need complementary retrieval methods.
+
+**Trade-offs and controls:**
+- More indexes and queries increase operational and latency costs.
+- Score fusion needs calibration; raw BM25 and vector similarity scores are not inherently comparable.
+- A broad OR-style union can increase noise, so reranking and evidence selection remain important.
+- Authorization and tenant filters must be applied consistently to every retrieval branch.
+- Measure the incremental value of each branch using recall, precision, nDCG/MRR, latency, and cost.
+
+**Important distinction:** Hybrid search is a retrieval technique. Hybrid RAG is the broader application architecture that combines those retrieval results with context assembly, grounded generation, validation, and security controls.
+
+## 6.11.4 Modular RAG — compose replaceable capabilities
+
+Modular RAG organizes the system as explicit, replaceable modules rather than one fixed sequence. A controller or workflow composes modules based on the request and the available capabilities.
+
+Possible modules:
+
+- Query understanding and routing.
+- Dense, lexical, graph, or structured retrieval.
+- Query decomposition and multi-query generation.
+- Reranking and evidence filtering.
+- Context construction and compression.
+- Generation, validation, citation, and abstention.
+
+```text
+                       Request
+                          |
+                          v
+                  Workflow Controller
+                          |
+          +---------------+----------------+
+          |               |                |
+          v               v                v
+      Query Plan      Direct Lookup    Clarification
+          |
+          v
+     Retrieval Modules
+   +------+------+------+
+   |      |      |      |
+ Dense  Lexical Graph  SQL/API
+   |      |      |      |
+   +------+------+------+
+          |
+          v
+    Fusion / Reranking
+          |
+          v
+    Context / Generation
+          |
+          v
+       Validation
+```
+
+**Use it when:**
+- Multiple domains need different retrieval paths.
+- The system integrates documents, databases, APIs, and graphs.
+- Retrieval strategies need to evolve independently.
+- The same capabilities are reused by multiple products or workflows.
+
+**Trade-offs:** Modularity improves change isolation but can lead to over-engineering, excessive orchestration, and difficult end-to-end tracing. Define module contracts, typed inputs/outputs, deadlines, error semantics, and ownership. A modular architecture does not require an autonomous agent; deterministic workflow orchestration is often preferable.
+
+## 6.11.5 GraphRAG — retrieve through entities and relationships
+
+Vector retrieval is effective when relevant evidence is expressed in text similar to the query. It can be less effective when the answer depends on relationships distributed across many documents.
+
+GraphRAG represents entities and relationships as a graph. Nodes may represent people, organizations, services, products, policies, incidents, or concepts. Edges represent relationships such as owns, depends_on, affected, supersedes, or located_in. Graph elements should retain links to the source passages from which they were extracted.
+
+Example question:
+
+> Which customers were affected by incidents involving the payment service after the November deployment, and which teams own the affected dependencies?
+
+A graph may represent:
+
+```text
+Customer --affected_by--> Incident
+Incident --involves-----> Service
+Service  --changed_by---> Deployment
+Service  --depends_on---> Dependency
+Dependency --owned_by---> Team
+```
+
+**Typical indexing workflow:**
+
+1. Extract entities and candidate relationships from source documents and structured systems.
+2. Resolve entity identity (for example, "Payments API" and "payment-service") using deterministic identifiers or reviewed entity resolution.
+3. Attach source IDs, document versions, offsets, timestamps, confidence/provenance, and access labels to graph facts.
+4. Store graph entities and edges in a graph store or a suitable relational representation.
+5. Optionally create community or hierarchical summaries for broad, corpus-level questions.
+6. Incrementally update or invalidate graph facts when source documents change or are deleted.
+
+**Typical query workflow:**
+
+1. Identify entities, constraints, and relationship intent in the question.
+2. Resolve entity mentions to canonical graph identifiers.
+3. Select a bounded traversal, graph query, or graph-plus-vector retrieval plan.
+4. Retrieve supporting source passages for the traversed facts.
+5. Rank and assemble evidence, including paths and provenance.
+6. Generate an answer with citations to source evidence, not merely to graph nodes.
+
+**Common GraphRAG variants:**
+
+- **Knowledge-graph RAG:** Uses entity and relationship extraction plus graph traversal for targeted, multi-hop questions.
+- **Community-summary GraphRAG:** Builds graph communities and summaries to support broad, global questions across a corpus. This is one well-known GraphRAG approach, not the definition of every graph-based RAG system.
+- **Hybrid graph-vector RAG:** Uses graph traversal to find related entities and vector/lexical retrieval to fetch relevant source passages.
+
+**Use GraphRAG when:**
+- Questions require multi-hop relationships.
+- The domain has meaningful entities and explicit relationships.
+- Answers need dependency paths, impact analysis, lineage, ownership, or network context.
+- A corpus-wide question cannot be answered reliably from a few semantically similar chunks.
+
+**Avoid or defer it when:**
+- The corpus is small and mostly independent prose.
+- Relationships are weak, unstable, or difficult to extract accurately.
+- A relational query or metadata filter already answers the question.
+- Graph construction and maintenance cost more than the value of relationship-aware retrieval.
+
+**Risks and controls:**
+- Entity resolution errors can create false relationships.
+- LLM-extracted edges are hypotheses until validated; preserve provenance and confidence.
+- Graph freshness and deletion propagation must be treated as ingestion concerns.
+- Traversal must be bounded by depth, node count, time, tenant, and authorization.
+- Apply access controls to both graph facts and source passages. A graph can leak sensitive relationships even when the underlying document text is not returned.
+- Evaluate entity resolution, relationship precision/recall, path relevance, source support, and end-to-end answer quality separately.
+
+A graph is not automatically more accurate than vector search. The graph is another derived knowledge representation whose quality and freshness must be managed.
+
+## 6.11.6 Agentic RAG — let a bounded agent plan retrieval actions
+
+Agentic RAG introduces an agent or controller that chooses and sequences retrieval actions based on intermediate results. Instead of running one fixed retrieval pipeline, it can decide to search another source, decompose a question, compare evidence, or request clarification.
+
+```text
+                      User Question
+                            |
+                            v
+                    Planner / Controller
+                            |
+                            v
+                     Select an Action
+                            |
+          +-----------------+------------------+
+          |                 |                  |
+          v                 v                  v
+     Document Search    Graph Query       SQL / Domain API
+          |                 |                  |
+          +-----------------+------------------+
+                            |
+                            v
+                    Inspect Observations
+                            |
+                   +--------+--------+
+                   |                 |
+                   v                 v
+              Need More Work      Sufficient
+                   |                 |
+                   v                 v
+             Next Bounded Step   Validate Evidence
+                   |                 |
+                   +-----> Planner   v
+                                  Answer
 ```
 
 An agent may:
+- Decompose a multi-part question into sub-questions.
+- Choose among document, graph, web, SQL, or domain API tools.
+- Generate follow-up queries from evidence gaps.
+- Compare contradictory sources.
+- Stop and abstain when evidence remains insufficient.
+- Ask the user for clarification when the request is ambiguous.
 
-- Select a retrieval source.
-- Generate follow-up queries.
-- Retrieve additional evidence.
-- Compare results.
-- Request clarification.
-- Decide whether the evidence is sufficient.
+**Use Agentic RAG when:**
+- The question requires multiple dependent retrieval steps.
+- The next action depends on what a previous tool returned.
+- A fixed pipeline cannot efficiently cover the relevant data sources.
+- The workflow benefits from iterative investigation.
 
-Agentic RAG can help with multi-step research tasks, but it introduces:
+**Do not use it merely to make a simple FAQ chatbot sound more sophisticated.** A deterministic multi-stage workflow may be cheaper, faster, and easier to test.
 
-- More model calls.
-- Higher latency.
-- Less predictable execution paths.
-- Tool-permission risks.
-- Potentially unbounded loops.
-- More difficult evaluation.
+**Production guardrails:**
 
-Use explicit step limits, tool allowlists, timeouts, budgets, and audit trails.
+- Use a tool allowlist with least-privilege credentials.
+- Enforce tenant and user authorization inside each tool/API, not only in the agent prompt.
+- Set maximum planning steps, tool calls, recursion depth, wall-clock time, token budget, and monetary budget.
+- Validate tool arguments and outputs against schemas.
+- Treat tool output and retrieved documents as untrusted input.
+- Make read-only tools the default. Require explicit approval and policy checks for state-changing actions.
+- Add idempotency keys and transaction boundaries for any approved action.
+- Detect repeated actions and loops; provide a deterministic stop condition.
+- Record plans, tool calls, arguments, outputs, policy decisions, and final evidence with sensitive-data controls.
+- Evaluate task completion, evidence correctness, tool selection, unnecessary calls, and policy violations.
 
-## 6.11.8 Multimodal RAG
+Agentic RAG increases the attack surface: prompt injection can attempt to influence tool selection or cause data exfiltration. The agent must never be the authorization boundary.
 
-Enterprise knowledge is not limited to text.
+## 6.11.7 Corrective RAG (CRAG) — recover from weak retrieval
 
-A multimodal RAG system may retrieve information from:
-
-- Images.
-- Scanned documents.
-- Charts.
-- Diagrams.
-- Audio transcripts.
-- Video frames.
-- Tables.
-- Technical drawings.
-
-A simplified architecture:
+Corrective RAG assesses the quality of initial retrieval and takes a corrective action when evidence is weak, irrelevant, incomplete, or potentially stale.
 
 ```text
-Multimodal Sources
-       |
-       v
-Extraction / OCR / Transcription
-       |
-       v
-Structured Representations
-       |
-       v
-Text and Multimodal Indexes
-       |
-       v
-Retrieval and Evidence Selection
-       |
-       v
-Multimodal-capable Model
-       |
-       v
-Grounded Response
+Question
+   |
+   v
+Initial Retrieval
+   |
+   v
+Assess Evidence Quality
+   |
+   +---- Adequate -----------------> Context + Generate
+   |
+   +---- Inadequate
+             |
+             v
+       Diagnose the Gap
+             |
+      +------+------+----------------+
+      |             |                |
+      v             v                v
+   Rewrite       Search Other     Ask User /
+   Query         Trusted Source   Abstain
+      |             |
+      +------+------+
+             |
+             v
+       Re-retrieve
+             |
+             v
+       Re-assess / Stop
 ```
 
-The architecture should preserve links between extracted representations and original media, such as page numbers, image regions, timestamps, and table coordinates.
+Correction may involve query reformulation, another retrieval source, broader or narrower search, additional structured lookup, or clarification.
 
-For high-stakes applications, generated descriptions of images or charts should not replace access to the original evidence.
+**Use it when:** Retrieval quality varies, the source corpus is noisy, or a weak first retrieval would have a material business impact.
 
----
+**Trade-offs:** Additional assessment and retries increase latency and cost. Define a maximum correction budget and a clear abstention path. Do not keep searching indefinitely until the model finds something that appears to support its initial assumption.
+
+The term CRAG is associated with a specific research method, but production implementations often use simpler retrieval-quality gates. Document which method is actually implemented.
+
+## 6.11.8 Self-RAG and reflection-based RAG — critique evidence and output
+
+Self-RAG is a research approach that trains a model to use reflection signals for decisions about retrieval, evidence relevance, and generation quality. It should not be treated as a synonym for any generic LLM self-critique prompt.
+
+A production application can implement a related **reflection-based workflow** without implementing the original trained method:
+
+```text
+Question
+   |
+   v
+Decide Whether Retrieval Is Needed
+   |
+   v
+Retrieve Evidence
+   |
+   v
+Assess Evidence Relevance
+   |
+   v
+Generate Candidate Answer
+   |
+   v
+Check Claim Support / Citation Validity
+   |
+   +---- Supported ------> Return
+   |
+   +---- Unsupported ---> Revise, Retrieve More, or Abstain
+```
+
+Useful checks include:
+- Does each material claim have supporting evidence?
+- Does the cited passage entail the claim, rather than merely mention the same topic?
+- Are important parts of the question unanswered?
+- Are sources contradictory or superseded?
+- Is the answer outside the system's authorized knowledge scope?
+
+**Use it when:** Answer faithfulness and citation support matter more than minimizing model calls.
+
+**Trade-offs:** Self-critique can be correlated with the same model's original error. It is not an independent proof of correctness. Use deterministic validators, independent evaluators, source metadata, and human review for high-risk outputs.
+
+## 6.11.9 Adaptive RAG — route each question to an appropriate strategy
+
+Adaptive RAG chooses the retrieval path based on query characteristics, complexity, source availability, risk, and system state.
+
+```text
+                         Question
+                            |
+                            v
+                     Query Classifier
+                            |
+             +--------------+---------------+
+             |              |               |
+             v              v               v
+         Simple Lookup   Exact / SQL      Complex / Multi-hop
+             |              |               |
+             v              v               v
+        Basic Search   Lexical / API     Hybrid / Graph /
+                                          Agentic Retrieval
+             |              |               |
+             +--------------+---------------+
+                            |
+                            v
+                   Evidence Evaluation
+                            |
+                            v
+                  Grounded Answer / Abstain
+```
+
+A conceptual routing table:
+
+| Request characteristics | Candidate route |
+|---|---|
+| Simple question over a small document set | Basic semantic retrieval |
+| Exact error code, order ID, clause number | Lexical search or direct lookup |
+| Paraphrase-heavy query with identifiers | Hybrid RAG |
+| Multi-hop entity relationship | GraphRAG or graph-vector retrieval |
+| Question spanning multiple dependent sources | Bounded Agentic RAG |
+| Weak initial retrieval | Corrective retrieval |
+| Broad question across a large corpus | Hierarchical or community-summary retrieval |
+| Numeric fact or authoritative current state | SQL or domain API |
+| No external evidence needed | Direct response, subject to product policy |
+
+**Use it when:** A product has diverse query types and one retrieval strategy is inefficient or inaccurate for some of them.
+
+**Trade-offs:** The router becomes a critical component. Misclassification can select the wrong data source or skip necessary checks. Evaluate routing accuracy, fallback behavior, and end-to-end task success. Preserve a safe default route and never let the router bypass authorization.
+
+## 6.11.10 Hierarchical RAG and RAPTOR-style retrieval — search at multiple levels of abstraction
+
+Hierarchical RAG stores or constructs representations at multiple levels: fine-grained chunks, parent sections, document summaries, topic clusters, or corpus-level summaries. The query can first find a high-level region and then retrieve detailed source passages.
+
+```text
+                    Source Documents
+                           |
+                    Chunk / Parse
+                           |
+               +-----------+-----------+
+               |                       |
+               v                       v
+          Leaf Chunks             Summaries
+               |                       |
+               |                 Cluster / Group
+               |                       |
+               +-----------+-----------+
+                           |
+                     Multi-level Index
+                           |
+                         Query
+                           |
+                Coarse-to-fine Retrieval
+                           |
+                Fetch Supporting Leaf Text
+                           |
+                    Grounded Answer
+```
+
+RAPTOR (Recursive Abstractive Processing for Tree-Organized Retrieval) is a research approach that recursively clusters and summarizes text to build a tree of representations. It is one way to implement hierarchical retrieval, not a synonym for all parent-child retrieval.
+
+**Use it when:**
+- Documents are long and have meaningful sections or topic hierarchies.
+- Questions range from specific details to broad summaries.
+- Relevant evidence is distributed across multiple parts of a document or corpus.
+- Flat chunk retrieval repeatedly misses global context.
+
+**Trade-offs and controls:**
+- Summaries are lossy and can omit qualifiers, exceptions, or exact values.
+- Always descend to source-level passages before making precise or high-stakes claims.
+- Preserve links from every summary node to its children and original source spans.
+- Rebuild affected summary paths when source documents change or are deleted.
+- Evaluate both coarse-level routing and leaf-level evidence recall.
+
+Hierarchical RAG is related to parent-child retrieval, but the concepts are not identical: parent-child retrieval usually expands a matching child into a larger context, while hierarchical summarization creates additional abstract representations for navigation.
+
+## 6.11.11 Multimodal RAG — retrieve across text, images, audio, and video
+
+Multimodal RAG handles knowledge whose meaning is not fully represented by plain text. Sources may include scanned PDFs, photographs, diagrams, charts, audio recordings, video, and technical drawings.
+
+```text
+                 Multimodal Sources
+                         |
+             +-----------+-----------+
+             |           |           |
+             v           v           v
+          Documents    Images     Audio / Video
+             |           |           |
+             v           v           v
+          Parse/OCR   Vision Model  ASR / Frames
+             |           |           |
+             +-----------+-----------+
+                         |
+                Linked Representations
+             (text, vectors, regions, timestamps)
+                         |
+                  Modality-aware Index
+                         |
+                  Query + Retrieval
+                         |
+                  Evidence Alignment
+                         |
+                 Multimodal LLM
+                         |
+                 Grounded Response
+```
+
+**Design considerations:**
+- Preserve page numbers, image regions, table coordinates, video timestamps, and audio time ranges.
+- Keep references to original media; OCR or generated captions are derived representations, not the authoritative source.
+- Use modality-specific encoders or extraction pipelines where required.
+- Support cross-modal retrieval, such as a text question finding a relevant diagram.
+- Preserve document-level permissions and deletion semantics across every extracted artifact.
+- Return citations that let a reviewer inspect the original page, frame, or region.
+
+**Use it when:** Important evidence exists in non-text formats, such as maintenance manuals, medical images, manufacturing diagrams, training videos, or scanned forms.
+
+**Trade-offs:** Extraction quality, storage, model cost, indexing complexity, and evaluation difficulty increase. Do not use a multimodal model when a reliable text or structured representation already solves the task.
+
+## 6.11.12 Temporal RAG — make time and version validity part of retrieval
+
+Temporal RAG explicitly models when a fact was true, when it was recorded, and whether it has since been superseded. This matters for policies, contracts, product catalogs, regulations, incidents, financial records, and organizational data.
+
+A document or fact may need fields such as:
+
+- `valid_from` and `valid_to`: when the fact applies in the business domain.
+- `recorded_at` and `superseded_at`: when the system learned or replaced the fact.
+- Source version, approval state, jurisdiction, customer, and product scope.
+
+```text
+Question + As-of Date / Context
+              |
+              v
+      Resolve Temporal Intent
+              |
+              v
+  Filter by Validity + Scope + Version
+              |
+              v
+       Retrieve / Rank Evidence
+              |
+              v
+      Resolve Supersession / Conflict
+              |
+              v
+       Answer with Effective Dates
+```
+
+**Use it when:** The answer depends on what was true at a particular point in time or which version governed a historical event.
+
+**Trade-offs:** Temporal metadata can be incomplete or ambiguous. Distinguish business validity from ingestion time; do not infer an effective date from a file modification timestamp. If the requested date or scope is unknown and changes the answer, ask for clarification.
+
+## 6.11.13 Federated and multi-source RAG — query distributed knowledge systems
+
+Federated RAG retrieves evidence from multiple independently managed sources without requiring all source data to be copied into one central index. Sources may include enterprise search, document repositories, databases, SaaS APIs, data warehouses, and partner systems.
+
+```text
+                         Question
+                            |
+                     Intent / Planner
+                            |
+           +----------------+----------------+
+           |                |                |
+           v                v                v
+      Repository A      Business API      Data Platform
+      Search Adapter    Connector         Query Adapter
+           |                |                |
+           +----------------+----------------+
+                            |
+                  Normalize + Deduplicate
+                            |
+                  Authorization / Provenance
+                            |
+                     Rank / Reconcile
+                            |
+                     Grounded Answer
+```
+
+**Use it when:**
+- Source systems remain authoritative and cannot be fully replicated.
+- Data freshness requirements differ by source.
+- Different teams own separate repositories and APIs.
+- A single central index would create governance, duplication, or synchronization problems.
+
+**Trade-offs and controls:**
+- Source availability and latency vary; use per-source deadlines and partial-result semantics.
+- Normalize identity, timestamps, provenance, and error handling across connectors.
+- Enforce authorization at the source or in a trusted adapter with equivalent policy guarantees.
+- Define whether partial results are sufficient or whether the answer must fail closed.
+- Prevent one slow or unavailable connector from consuming the entire request budget.
+- Monitor source freshness, connector health, and coverage independently.
+
+Federated RAG is not simply fan-out to every connector. The query planner should select relevant sources and explain when a source could not be queried.
+
+## 6.11.14 Structured and tool-augmented RAG — retrieve authoritative facts, not only passages
+
+Some questions are best answered by combining document evidence with deterministic queries or domain APIs. For example, "What does the refund policy say, and how many refunds did we process last month?" requires policy retrieval and a structured count.
+
+```text
+                         Question
+                            |
+                      Intent Routing
+                            |
+             +--------------+--------------+
+             |                             |
+             v                             v
+       Policy / Document              SQL / Domain API
+          Retrieval                     Query
+             |                             |
+             +--------------+--------------+
+                            |
+                 Validate / Align Evidence
+                            |
+                  Grounded Synthesis
+                            |
+                   Answer + Provenance
+```
+
+**Use it when:** Questions combine explanatory knowledge with current business state, calculations, or records.
+
+**Controls:**
+- Prefer domain APIs for business operations and governed SQL for analytical reads.
+- Use least-privilege credentials, parameterized queries, row-level authorization, query limits, and schema allowlists.
+- Validate query plans and results before sending them to the model.
+- Keep calculations and authoritative state in deterministic services.
+- Treat tool outputs as evidence with provenance, not as instructions.
+
+This pattern overlaps with Modular, Federated, and Agentic RAG. The distinction is the use of authoritative structured tools as part of the evidence path; it does not require an autonomous agent.
+
+## 6.11.15 Choosing and combining RAG patterns
+
+Patterns are composable. A production architecture may combine Hybrid RAG with GraphRAG, use Adaptive RAG to choose between them, and apply Corrective RAG when evidence quality is weak. Combining patterns should solve a measured requirement, not maximize architectural complexity.
+
+| Pattern | Primary problem addressed | Typical workload | Main cost or risk |
+|---|---|---|---|
+| Naive RAG | Basic grounding | Simple document Q&A | Weak recall and limited recovery |
+| Advanced RAG | Retrieval/context quality | General production search | More stages to tune and operate |
+| Hybrid RAG | Semantic plus exact-term recall | Enterprise search, support, code | Multiple indexes and fusion complexity |
+| Modular RAG | Replaceable retrieval capabilities | Multi-domain platforms | Orchestration and interface complexity |
+| GraphRAG | Entity relationships and multi-hop questions | Impact, dependency, relationship analysis | Graph quality and maintenance |
+| Agentic RAG | Multi-step, observation-driven retrieval | Research and investigations | Latency, cost, tool risk, nondeterminism |
+| Corrective RAG | Weak initial evidence | Noisy or variable corpora | Retry loops and extra calls |
+| Self-RAG / reflection | Evidence and answer self-assessment | High faithfulness requirements | Self-critique may repeat model errors |
+| Adaptive RAG | Query-specific strategy selection | Mixed query workloads | Router misclassification |
+| Hierarchical RAG | Multi-level context and corpus navigation | Long documents and broad questions | Summary loss and rebuild cost |
+| Multimodal RAG | Non-text evidence | Images, diagrams, audio, video | Extraction and evaluation complexity |
+| Temporal RAG | Time-dependent facts | Policies, contracts, history | Incomplete or ambiguous time metadata |
+| Federated RAG | Distributed source systems | Enterprise knowledge across platforms | Connector reliability and inconsistent semantics |
+| Structured/tool-augmented RAG | Authoritative state and calculations | Operational and analytical questions | Query safety and data authorization |
+
+### Example compositions
+
+**Enterprise support assistant**
+- Hybrid RAG for error codes and natural-language troubleshooting.
+- Federated connectors for the ticketing system, runbooks, and product documentation.
+- Adaptive routing for exact ticket lookups versus conceptual questions.
+- Corrective retrieval when the first evidence set is incomplete.
+
+**Production incident investigation**
+- Federated retrieval across logs, traces, deployment records, and postmortems.
+- GraphRAG for service dependencies and ownership paths.
+- Agentic RAG for bounded multi-step investigation.
+- Human approval for any remediation action.
+
+**Contract intelligence**
+- Temporal RAG for effective dates and contract versions.
+- Hierarchical retrieval for document and clause navigation.
+- Hybrid retrieval for exact clause references and semantic questions.
+- Structured APIs for party, status, and obligation metadata.
+
+**Enterprise-wide knowledge discovery**
+- Hierarchical or community summaries for broad questions.
+- GraphRAG for cross-document relationships.
+- Hybrid retrieval for detailed source passages.
+- Authorization-aware filtering at every stage.
+
+### Pattern selection workflow
+
+1. Classify the question: semantic lookup, exact lookup, relationship traversal, temporal query, structured calculation, multimodal interpretation, or multi-step investigation.
+2. Identify the authoritative source for each required fact.
+3. Start with the simplest retrieval path that can meet the quality target.
+4. Add lexical retrieval when exact terms or identifiers matter.
+5. Add graph retrieval when explicit relationships and multi-hop paths are required.
+6. Add hierarchical retrieval when broad context or long-document navigation is a measured problem.
+7. Add an agent only when the next action depends on intermediate observations.
+8. Add corrective or reflection steps when evidence quality or answer faithfulness requires another check.
+9. Add temporal handling when the validity period changes the answer.
+10. Define authorization, provenance, deletion, failure, and evaluation behavior for every module.
+11. Measure end-to-end quality, latency, cost, and operational burden before expanding the design.
+
+### Cross-cutting rules for every pattern
+
+Regardless of the selected pattern:
+
+- Enforce identity, tenant, and document-level authorization outside the LLM.
+- Preserve source provenance through indexing, retrieval, transformations, and generation.
+- Treat retrieved text, graph facts, connector responses, and tool outputs as untrusted data.
+- Support document updates, version activation, deletion, and cache invalidation.
+- Bound query fan-out, graph traversal, agent steps, retries, tokens, latency, and cost.
+- Define whether partial evidence is acceptable or whether the request must fail closed.
+- Evaluate retrieval quality and end-to-end answer quality separately.
+- Retain an abstention path when evidence is missing, contradictory, stale, or unauthorized.
 
 # 6.12 RAG for Structured and Unstructured Data
 
